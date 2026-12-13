@@ -10,33 +10,57 @@ export default function HeroVideo() {
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
-    const v = videoRef.current;
-    if (!v) return;
+    const video = videoRef.current;
+    const container = containerRef.current;
+    if (!video || !container) return;
 
-    v.addEventListener("loadedmetadata", () => {
-      ScrollTrigger.create({
-        trigger: containerRef.current,
+    let trigger = null;
+
+    const initScrub = () => {
+      video.pause();
+      if (trigger) trigger.kill();
+
+      trigger = ScrollTrigger.create({
+        trigger: container,
         start: "top top",
         end: "bottom bottom",
-        scrub: true,
+        scrub: 1, // Smooth dampening
         onUpdate: (self) => {
-          if (v.duration) {
-            v.currentTime = v.duration * self.progress;
+          if (video.duration) {
+            const targetTime = video.duration * self.progress;
+            // Use fastSeek if available, else assign currentTime
+            if ("fastSeek" in video) {
+              video.fastSeek(targetTime);
+            } else {
+              video.currentTime = targetTime;
+            }
           }
         }
       });
-    });
+    };
+
+    // If metadata is already cached, initialize immediately; otherwise wait for event
+    if (video.readyState >= 1) {
+      initScrub();
+    } else {
+      video.addEventListener("loadedmetadata", initScrub, { once: true });
+    }
 
     gsap.to(textRef.current, {
-      y: -80,
-      opacity: 0.2,
+      y: -100,
+      opacity: 0,
       scrollTrigger: {
-        trigger: containerRef.current,
+        trigger: container,
         start: "top top",
-        end: "50% top",
+        end: "40% top",
         scrub: true
       }
     });
+
+    return () => {
+      if (trigger) trigger.kill();
+      video.removeEventListener("loadedmetadata", initScrub);
+    };
   }, []);
 
   return (
@@ -47,6 +71,8 @@ export default function HeroVideo() {
           src="/videos/hero.mp4"
           playsInline
           muted
+          loop
+          autoPlay
           preload="auto"
         />
         <div className="video-overlay" />
